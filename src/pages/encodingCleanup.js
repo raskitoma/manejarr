@@ -3,7 +3,7 @@ import { t } from '../utils/i18n.js';
 import { formatDuration, formatSize } from '../utils/formatters.js';
 import { showModal } from '../components/modal.js';
 
-const PAGE_SIZE = 25;
+
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -32,8 +32,11 @@ export async function renderEncodingCleanup(results = []) {
       name: (a, b) => a.relative.localeCompare(b.relative, undefined, { numeric: true }),
       size: (a, b) => a.size - b.size,
       cleanup_status: (a, b) => t(`cleanup_${a.status}`).localeCompare(t(`cleanup_${b.status}`)),
+      cleanup_completed: (a, b) => (a.torrent?.completed || 0) - (b.torrent?.completed || 0),
+      ratio: (a, b) => (a.torrent?.ratio ?? -1) - (b.torrent?.ratio ?? -1),
       cleanup_destination: (a, b) => (a.destination || '').localeCompare(b.destination || ''),
     };
+    page.classList.add('cleanup-page');
     page.innerHTML = `
       ${results.length ? `<details ${results.some(row => row.status === 'skipped') ? 'open' : ''}>
         <summary>${t('cleanup_results')} (${results.length})</summary>
@@ -61,6 +64,11 @@ export async function renderEncodingCleanup(results = []) {
           <option value="-1">${t('cleanup_descending')}</option>
         </select></label>
       </div>
+      <label class="cleanup-page-size">${t('cleanup_per_page')}
+        <select class="form-input" id="encoding-page-size">
+          ${[10, 25, 50, 100, 'All'].map(size => `<option value="${size}" ${size === 25 ? 'selected' : ''}>${size === 'All' ? t('cleanup_all') : size}</option>`).join('')}
+        </select>
+      </label>
       <div id="encoding-list"></div>`;
 
     const refresh = page.querySelector('#encoding-refresh');
@@ -72,6 +80,7 @@ export async function renderEncodingCleanup(results = []) {
     const app = page.querySelector('#encoding-app');
     const sort = page.querySelector('#encoding-sort');
     const direction = page.querySelector('#encoding-direction');
+    const pageSize = page.querySelector('#encoding-page-size');
     let pageIndex = 0;
     let selected = [];
 
@@ -92,24 +101,30 @@ export async function renderEncodingCleanup(results = []) {
         return;
       }
 
-      const start = pageIndex * PAGE_SIZE;
-      const visible = filtered.slice(start, start + PAGE_SIZE);
+      const limit = pageSize.value === 'All' ? filtered.length : Number(pageSize.value);
+      const start = pageIndex * limit;
+      const visible = filtered.slice(start, start + limit);
       list.innerHTML = `
         <div class="table-container">
-          <table class="table">
+          <table class="table cleanup-table">
             <thead><tr>
               <th><input type="checkbox" id="encoding-select-all" aria-label="${t('cleanup_select_page')}"></th>
               <th>${t('name')}</th><th>${t('size')}</th><th>${t('cleanup_modified')}</th>
-              <th>${t('cleanup_status')}</th><th>${t('cleanup_destination')}</th>
+              <th>${t('cleanup_status')}</th><th>${t('cleanup_completed')}</th><th>${t('ratio')}</th><th>${t('cleanup_destination')}</th>
             </tr></thead>
             <tbody>${visible.map((file, index) => `
-              <tr ${file.token ? 'class="cleanup-selectable"' : ''}>
+              <tr class="${file.token ? 'cleanup-selectable cleanup-ready' : ''}">
                 <td>${file.token ? `<input type="checkbox" data-file="${index}" aria-label="${escapeHtml(file.relative)}">` : ''}</td>
-                <td style="overflow-wrap: anywhere">${escapeHtml(file.relative)}</td>
+                <td class="cleanup-filename" title="${escapeHtml(file.relative)}">${escapeHtml(file.relative.split('/').pop())}</td>
                 <td>${formatSize(file.size)}</td>
                 <td>${t('cleanup_age').replace('{age}', escapeHtml(formatDuration((Date.now() - file.modified) / 1000)))}</td>
-                <td>${t(`cleanup_${file.status}`)}</td>
-                <td style="overflow-wrap: anywhere">${escapeHtml(file.app || '')} ${escapeHtml(file.destination || '—')}</td>
+                <td title="${t(`cleanup_${file.status}`)}">
+                  <span class="cleanup-badge ${file.token ? 'cleanup-badge-ready' : ''}">${file.token ? '✓ ' + t('cleanup_copied') : t(`cleanup_${file.status}`)}</span>
+                  ${file.torrent?.label === 'fordeletion' ? `<span class="cleanup-badge cleanup-badge-delete" title="fordeletion">● ${t('for_deletion')}</span>` : ''}
+                </td>
+                <td title="${file.torrent?.completed ? escapeHtml(new Date(file.torrent.completed).toLocaleString()) : t('cleanup_download_unknown')}">${file.torrent?.completed ? escapeHtml(new Date(file.torrent.completed).toLocaleDateString()) : '—'}</td>
+                <td>${file.torrent?.ratio != null ? file.torrent.ratio.toFixed(2) : '—'}</td>
+                <td class="cleanup-destination" title="${escapeHtml(file.destination || '')}">${escapeHtml(file.app || '')} ${escapeHtml(file.destination || '—')}</td>
               </tr>`).join('')}
             </tbody>
           </table>
@@ -125,8 +140,8 @@ export async function renderEncodingCleanup(results = []) {
       selectAll.disabled = !boxes.length;
       const updateSelection = () => {
         selected = boxes.filter(box => box.checked).map(box => visible[Number(box.dataset.file)]);
-        remove.disabled = !selected.length;
-        remove.textContent = selected.length ? `${t('cleanup_delete')} (${selected.length})` : t('cleanup_delete');
+        remove.disabled = !selected.length || selected.length > 100;
+        remove.textContent = selected.length > 100 ? t('cleanup_max_selection') : selected.length ? `${t('cleanup_delete')} (${selected.length})` : t('cleanup_delete');
         selectAll.checked = boxes.length > 0 && selected.length === boxes.length;
         selectAll.indeterminate = selected.length > 0 && !selectAll.checked;
         boxes.forEach(box => box.closest('tr').classList.toggle('cleanup-selected', box.checked));
@@ -147,7 +162,7 @@ export async function renderEncodingCleanup(results = []) {
 
     const resetPage = () => { pageIndex = 0; renderList(); };
     search.oninput = resetPage;
-    [status, app, sort, direction].forEach(control => { control.onchange = resetPage; });
+    [status, app, sort, direction, pageSize].forEach(control => { control.onchange = resetPage; });
     renderList();
     remove.onclick = () => {
       const chosen = selected;

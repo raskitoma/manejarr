@@ -3089,3 +3089,52 @@ a.hover-card-poster.empty-poster:hover {
 .cleanup-terminal li span + span {
   color: #a7c0df;
 }
+
+.cleanup-page .pagination {
+  flex-wrap: wrap;
+}
+.cleanup-page .pagination-btn {
+  width: auto;
+  min-width: 5.5rem;
+  flex-shrink: 0;
+  padding: 0 var(--space-md);
+  white-space: nowrap;
+}
+.cleanup-page-size {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+.cleanup-page-size select {
+  width: auto;
+}
+.cleanup-table {
+  table-layout: fixed;
+  min-width: 1100px;
+}
+.cleanup-table th,
+.cleanup-table td {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cleanup-table th:first-child { width: 38px; }
+.cleanup-table th:nth-child(2) { width: 25%; }
+.cleanup-table th:nth-child(3) { width: 80px; }
+.cleanup-table th:nth-child(4) { width: 115px; }
+.cleanup-table th:nth-child(5) { width: 220px; }
+.cleanup-table th:nth-child(6) { width: 115px; }
+.cleanup-table th:nth-child(7) { width: 65px; }
+.cleanup-ready td:first-child {
+  box-shadow: inset 3px 0 #22c55e;
+}
+.cleanup-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-tertiary);
+}
+.cleanup-badge-ready { color: #15803d; background: #dcfce7; }
+.cleanup-badge-delete { color: #92400e; background: #fef3c7; }

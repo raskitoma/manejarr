@@ -20,7 +20,7 @@ export async function readImports(client, outputPrefix, sources) {
       const source = mapPath(outputPrefix, data.droppedpath);
       if (!sources.has(source)) continue;
       const existing = matches.get(source);
-      const match = { id: Number(data.fileid), date: Date.parse(record.date), path: data.importedpath };
+      const match = { id: Number(data.fileid), date: Date.parse(record.date), path: data.importedpath, downloadId: record.downloadId };
       if (!existing) matches.set(source, match);
       else if (existing.id !== match.id || existing.path !== match.path) existing.ambiguous = true;
     }

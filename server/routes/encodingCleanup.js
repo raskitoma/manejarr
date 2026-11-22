@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import config from '../config.js';
 import { getSetting, insertEventLog } from '../db/database.js';
 import { decrypt } from '../crypto/encryption.js';
+import { createDelugeClient } from '../clients/deluge.js';
 import { createRadarrClient } from '../clients/radarr.js';
 import { createSonarrClient } from '../clients/sonarr.js';
 import { createHelperStorage } from '../cleanup/helperStorage.js';
@@ -51,6 +52,22 @@ async function getHistory(sources) {
   };
 }
 
+async function downloadDetails() {
+  try {
+    const host = getSetting('deluge_host');
+    const password = getSetting('deluge_password');
+    if (!host || !password) return new Map();
+    const client = createDelugeClient({
+      host, password: decrypt(password), port: Number(getSetting('deluge_port')) || 8112,
+    });
+    await client.connect();
+    const torrents = await client.getAllTorrents(['label', 'ratio', 'completed_time']);
+    return new Map(torrents.map(torrent => [torrent.hash.toLowerCase(), torrent]));
+  } catch {
+    return new Map();
+  }
+}
+
 encodingCleanupRouter.get('/status', (req, res) => res.json({ enabled }));
 encodingCleanupRouter.use((req, res, next) => {
   if (!enabled) return res.sendStatus(404);
@@ -67,6 +84,7 @@ encodingCleanupRouter.get('/', async (req, res) => {
   }
   const sources = new Set(inventory.map(file => file.relative));
   const history = sources.size ? await getHistory(sources) : { available: [], incomplete: false };
+  const downloads = await downloadDetails();
   const files = [];
   for (const source of inventory) {
     const { relative } = source;
@@ -75,7 +93,18 @@ encodingCleanupRouter.get('/', async (req, res) => {
       { relative, identity: source.identity, evidence }, selectionKey,
       { expiresIn: '30m', audience: 'encoding-cleanup', subject: req.user.username },
     );
-    files.push({ relative, size: source.size, modified: source.modified, ...result, token });
+    const matches = history.available.flatMap(app => {
+      const match = app.imports.get(relative);
+      return match && !match.ambiguous ? [match] : [];
+    });
+    const download = matches.length === 1 && typeof matches[0].downloadId === 'string'
+      ? downloads.get(matches[0].downloadId.toLowerCase()) : null;
+    const torrent = download ? {
+      label: download.label,
+      ratio: Number.isFinite(download.ratio) ? download.ratio : null,
+      completed: download.completedTime > 0 ? download.completedTime * 1000 : null,
+    } : null;
+    files.push({ torrent, relative, size: source.size, modified: source.modified, ...result, token });
   }
   res.json({ files });
 });

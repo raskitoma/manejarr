@@ -4,6 +4,12 @@
 
 const DICTIONARY = {
   en: {
+    cleanup_per_page: "Rows per page",
+    cleanup_all: "All",
+    cleanup_completed: "Downloaded",
+    cleanup_copied: "Copied",
+    cleanup_download_unknown: "Download details unavailable. The torrent may have been removed or could not be matched.",
+    cleanup_max_selection: "Select at most 100 files per deletion",
     cleanup_search: "Search file or destination",
     cleanup_all_statuses: "All statuses",
     cleanup_app: "Importing app",
@@ -174,6 +180,12 @@ const DICTIONARY = {
     no_results_for_filter: 'No results for this filter',
   },
   es: {
+    cleanup_per_page: "Filas por página",
+    cleanup_all: "Todos",
+    cleanup_completed: "Descargado",
+    cleanup_copied: "Copiado",
+    cleanup_download_unknown: "Detalles de descarga no disponibles. El torrent puede haberse eliminado o no se pudo vincular.",
+    cleanup_max_selection: "Selecciona como máximo 100 archivos por eliminación",
     cleanup_search: "Buscar archivo o destino",
     cleanup_all_statuses: "Todos los estados",
     cleanup_app: "Aplicación de importación",
